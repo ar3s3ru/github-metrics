@@ -46,6 +46,7 @@ dist/
 # Temporary files
 tmp/
 temp/
+out/
 
 # Log files
 *.log
