@@ -29,6 +29,7 @@ const (
 // through an Aggregator.
 type AggregationRequest struct {
 	AggregationLevel AggregationLevel
+	IncludeMatching  bool
 }
 
 // AggregationMetric represents statistical measures at different levels.
@@ -47,7 +48,7 @@ type AggregationBucket struct {
 	EndTime   time.Time         `json:"end_time"`
 	LeadTime  AggregationMetric `json:"lead_time"`
 	Count     int64             `json:"count"`
-	Matching  []int             `json:"matching"`
+	Matching  []int             `json:"matching,omitempty"`
 }
 
 // Aggregation represents the result of an aggregation operation on pull request metrics.
@@ -105,8 +106,10 @@ func (a Aggregator) Aggregate(req AggregationRequest, in <-chan PullRequest) (Ag
 		bucket.Count = int64(len(bucketPRs))
 
 		// Add matching PRs
-		for _, pr := range bucketPRs {
-			bucket.Matching = append(bucket.Matching, pr.Number)
+		if req.IncludeMatching {
+			for _, pr := range bucketPRs {
+				bucket.Matching = append(bucket.Matching, pr.Number)
+			}
 		}
 
 		result.Buckets = append(result.Buckets, bucket)
