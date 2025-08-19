@@ -55,7 +55,7 @@ var fetchCommand = &cli.Command{
 
 // runFetch executes the pr fetch command to retrieve pull request data from GitHub.
 func runFetch(ctx *cli.Context) error {
-	fetchRequest, token, err := parseInput(ctx)
+	fetchRequest, token, err := parseFetchInput(ctx)
 	if err != nil {
 		return err
 	}
@@ -72,14 +72,14 @@ func runFetch(ctx *cli.Context) error {
 
 	group, cctx := errgroup.WithContext(ctx.Context)
 	group.Go(func() error { return fetcher.Fetch(cctx, fetchRequest, out) })
-	group.Go(func() error { return writeToStdout(out) })
+	group.Go(func() error { return writePullRequestsToStdout(out) })
 
 	return group.Wait()
 }
 
-// parseInput parses the command line flags into a FetchRequest and
+// parseFetchInput parses the command line flags into a FetchRequest and
 // a GitHub token, returning all the errors encountered if any.
-func parseInput(ctx *cli.Context) (pr.FetchRequest, string, error) {
+func parseFetchInput(ctx *cli.Context) (pr.FetchRequest, string, error) {
 	var result error
 
 	owner := ctx.String("owner")
@@ -129,7 +129,7 @@ func createGitHubClient(token string) *githubv4.Client {
 	return githubv4.NewClient(httpClient)
 }
 
-func writeToStdout(ch <-chan pr.PullRequest) error {
+func writePullRequestsToStdout(ch <-chan pr.PullRequest) error {
 	encoder := json.NewEncoder(os.Stdout)
 
 	for pr := range ch {
