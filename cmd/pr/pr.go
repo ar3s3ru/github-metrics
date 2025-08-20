@@ -2,8 +2,6 @@
 package pr
 
 import (
-	"time"
-
 	"github.com/urfave/cli/v2"
 )
 
@@ -17,18 +15,6 @@ var Command = &cli.Command{
 	Subcommands: []*cli.Command{
 		fetchCommand,
 		summarizeCommand,
+		sumCommand,
 	},
-}
-
-// PRMetric represents a pull request with its timing metrics.
-//
-//nolint:revive // This is deprecated.
-type PRMetric struct {
-	Number    int
-	Title     string
-	Author    string
-	CreatedAt time.Time
-	MergedAt  *time.Time
-	URL       string
-	Files     []string
 }

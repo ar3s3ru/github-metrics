@@ -60,7 +60,7 @@ func runSummarize(ctx *cli.Context) error {
 		return fmt.Errorf("runSummarize: failed to perform aggregation, %w", err)
 	}
 
-	return writeSummaryToStdout(result)
+	return writeJSONToStdout(result)
 }
 
 func parseAggregationLevel(ctx *cli.Context) pr.AggregationLevel {
@@ -105,11 +105,11 @@ func readPullRequestsFromStdin(out chan<- pr.PullRequest) error {
 	return nil
 }
 
-func writeSummaryToStdout(result pr.Summary) error {
+func writeJSONToStdout(v any) error {
 	encoder := json.NewEncoder(os.Stdout)
 
-	if err := encoder.Encode(result); err != nil {
-		return fmt.Errorf("writeAggregationToStdout: failed to encode to json, %w", err)
+	if err := encoder.Encode(v); err != nil {
+		return fmt.Errorf("writeJSONToStdout: failed to encode to json, %w", err)
 	}
 
 	return nil

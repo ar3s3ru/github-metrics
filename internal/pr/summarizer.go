@@ -55,9 +55,9 @@ func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summar
 	}
 
 	// Group PRs by time buckets based on aggregation level
-	bucketGroups, err := a.groupPRsByTime(prs, req.Level)
+	bucketGroups, err := groupPRsByTime(prs, req.Level)
 	if err != nil {
-		return Summary{}, fmt.Errorf("Aggregate: failed to group PRs by time: %w", err)
+		return Summary{}, fmt.Errorf("summarizer: failed to group PRs by time: %w", err)
 	}
 
 	// Create aggregation result
@@ -78,7 +78,7 @@ func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summar
 		// Calculate statistics
 		stats, err := a.calculateLeadTimeStatistics(leadTimes)
 		if err != nil {
-			return Summary{}, fmt.Errorf("Aggregate: failed to calculate statistics for bucket %v-%v: %w",
+			return Summary{}, fmt.Errorf("summarizer: failed to calculate statistics for bucket %v-%v: %w",
 				bucket.StartTime, bucket.EndTime, err)
 		}
 
@@ -110,11 +110,11 @@ type bucketKey struct {
 }
 
 // groupPRsByTime groups pull requests by time buckets based on aggregation level
-func (a Summarizer) groupPRsByTime(prs []PullRequest, level AggregationLevel) (map[bucketKey][]PullRequest, error) {
+func groupPRsByTime(prs []PullRequest, level AggregationLevel) (map[bucketKey][]PullRequest, error) {
 	groups := make(map[bucketKey][]PullRequest)
 
 	for _, pr := range prs {
-		key, err := a.getBucketKey(pr.CreateTime, level)
+		key, err := getBucketKey(pr.CreateTime, level)
 		if err != nil {
 			return nil, fmt.Errorf("groupPRsByTime: failed to get bucket key for PR #%d: %w", pr.Number, err)
 		}
@@ -126,7 +126,7 @@ func (a Summarizer) groupPRsByTime(prs []PullRequest, level AggregationLevel) (m
 }
 
 // getBucketKey determines the bucket key for a given time and aggregation level
-func (a Summarizer) getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
+func getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
 	switch level {
 	case AggregationLevelTotal:
 		// Single bucket containing everything - use min/max time bounds
