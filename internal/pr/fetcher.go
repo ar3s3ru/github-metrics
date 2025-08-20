@@ -1,5 +1,3 @@
-// Package pr provides functionality to perform analysis and other
-// operations on pull requests in GitHub repositories.
 package pr
 
 import (

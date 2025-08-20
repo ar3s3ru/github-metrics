@@ -16,7 +16,7 @@ var Command = &cli.Command{
 	Usage:   "Expose different functionalities for Pull Request analysis",
 	Subcommands: []*cli.Command{
 		fetchCommand,
-		aggregateCommand,
+		summarizeCommand,
 	},
 }
 

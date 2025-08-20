@@ -14,10 +14,10 @@ import (
 )
 
 //nolint:exhaustruct // Other fields are unnecessary.
-var aggregateCommand = &cli.Command{
-	Name:   "aggregate",
-	Usage:  "Aggregate pull request metrics from stdin",
-	Action: runAggregate,
+var summarizeCommand = &cli.Command{
+	Name:   "summarize",
+	Usage:  "Summarize pull request lead times into different time buckets",
+	Action: runSummarize,
 	Flags: []cli.Flag{
 		&cli.BoolFlag{
 			Name:  "per-quarter",
@@ -34,36 +34,36 @@ var aggregateCommand = &cli.Command{
 	},
 }
 
-// runAggregate executes the pr aggregate command to analyze pull request data from stdin.
+// runSummarize executes the pr aggregate command to analyze pull request data from stdin.
 //
 //nolint:funlen // It's fine.
-func runAggregate(ctx *cli.Context) error {
+func runSummarize(ctx *cli.Context) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	aggregator := pr.Aggregator{Logger: logger}
+	summarizer := pr.Summarizer{Logger: logger}
 
-	aggregateRequest := parseAggregateInput(ctx)
+	summaryRequest := parseSummaryInput(ctx)
 
 	ch := make(chan pr.PullRequest)
-	result := pr.Aggregation{}
+	result := pr.Summary{}
 
 	group, _ := errgroup.WithContext(ctx.Context)
 
 	group.Go(func() error { return readPullRequestsFromStdin(ch) })
 	group.Go(func() error {
 		var err error
-		result, err = aggregator.Aggregate(aggregateRequest, ch)
+		result, err = summarizer.Aggregate(summaryRequest, ch)
 
 		return err
 	})
 
 	if err := group.Wait(); err != nil {
-		return fmt.Errorf("runAggregate: failed to perform aggregation, %w", err)
+		return fmt.Errorf("runSummarize: failed to perform aggregation, %w", err)
 	}
 
-	return writeAggregationToStdout(result)
+	return writeSummaryToStdout(result)
 }
 
-func parseAggregateInput(ctx *cli.Context) pr.AggregationRequest {
+func parseAggregationLevel(ctx *cli.Context) pr.AggregationLevel {
 	level := pr.AggregationLevelTotal
 
 	perQuarter := ctx.Bool("per-quarter")
@@ -79,8 +79,13 @@ func parseAggregateInput(ctx *cli.Context) pr.AggregationRequest {
 		level = pr.AggregationLevelByYear
 	}
 
-	return pr.AggregationRequest{
-		AggregationLevel: level,
+	return level
+}
+
+func parseSummaryInput(ctx *cli.Context) pr.SummaryRequest {
+	return pr.SummaryRequest{
+		Level:           parseAggregationLevel(ctx),
+		IncludeMatching: false,
 	}
 }
 
@@ -100,7 +105,7 @@ func readPullRequestsFromStdin(out chan<- pr.PullRequest) error {
 	return nil
 }
 
-func writeAggregationToStdout(result pr.Aggregation) error {
+func writeSummaryToStdout(result pr.Summary) error {
 	encoder := json.NewEncoder(os.Stdout)
 
 	if err := encoder.Encode(result); err != nil {

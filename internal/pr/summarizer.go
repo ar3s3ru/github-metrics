@@ -9,56 +9,36 @@ import (
 	"time"
 )
 
-// Aggregator performs different aggregations on pull request metrics.
-type Aggregator struct {
+// Summarizer performs a summary aggregation on pull request metrics.
+type Summarizer struct {
 	Logger *slog.Logger
 }
 
-// AggregationLevel defines different levels of aggregation for pull request metrics.
-type AggregationLevel int
-
-// All the supported aggregation levels.
-const (
-	AggregationLevelTotal AggregationLevel = iota
-	AggregationLevelByMonth
-	AggregationLevelByQuarter
-	AggregationLevelByYear
-)
-
-// AggregationRequest defines the parameters for aggregating pull request metrics
-// through an Aggregator.
-type AggregationRequest struct {
-	AggregationLevel AggregationLevel
-	IncludeMatching  bool
+// SummaryRequest defines the parameters for summarizing pull request metrics
+// through a Summarizer.
+type SummaryRequest struct {
+	Level           AggregationLevel
+	IncludeMatching bool
 }
 
-// AggregationMetric represents statistical measures at different levels.
-type AggregationMetric struct {
-	Max string `json:"max"`
-	Min string `json:"min"`
-	Avg string `json:"avg"`
-	P75 string `json:"p75"`
-	P95 string `json:"p95"`
-}
-
-// AggregationBucket represents a time bucket for grouping pull requests
+// SummaryBucket represents a time bucket for grouping pull requests
 // and their associated metrics.
-type AggregationBucket struct {
-	StartTime time.Time         `json:"start_time"`
-	EndTime   time.Time         `json:"end_time"`
-	LeadTime  AggregationMetric `json:"lead_time"`
-	Count     int64             `json:"count"`
-	Matching  []int             `json:"matching,omitempty"`
+type SummaryBucket struct {
+	StartTime time.Time `json:"start_time"`
+	EndTime   time.Time `json:"end_time"`
+	LeadTime  Stat      `json:"lead_time"`
+	Count     int64     `json:"count"`
+	Matching  []int     `json:"matching,omitempty"`
 }
 
-// Aggregation represents the result of an aggregation operation on pull request metrics.
-type Aggregation struct {
-	Buckets []AggregationBucket `json:"buckets"`
+// Summary represents the result of a summary aggregation on pull request metrics.
+type Summary struct {
+	Buckets []SummaryBucket `json:"buckets"`
 }
 
 // Aggregate performs the aggregation of pull request metrics based
 // on the provided request and input dataset.
-func (a Aggregator) Aggregate(req AggregationRequest, in <-chan PullRequest) (Aggregation, error) {
+func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summary, error) {
 	// Collect all pull requests from the channel
 	var prs []PullRequest
 
@@ -71,19 +51,19 @@ func (a Aggregator) Aggregate(req AggregationRequest, in <-chan PullRequest) (Ag
 
 	if len(prs) == 0 {
 		a.Logger.Debug("No merged pull requests found for aggregation")
-		return Aggregation{}, nil
+		return Summary{}, nil
 	}
 
 	// Group PRs by time buckets based on aggregation level
-	bucketGroups, err := a.groupPRsByTime(prs, req.AggregationLevel)
+	bucketGroups, err := a.groupPRsByTime(prs, req.Level)
 	if err != nil {
-		return Aggregation{}, fmt.Errorf("Aggregate: failed to group PRs by time: %w", err)
+		return Summary{}, fmt.Errorf("Aggregate: failed to group PRs by time: %w", err)
 	}
 
 	// Create aggregation result
-	var result Aggregation
+	var result Summary
 	for bucketKey, bucketPRs := range bucketGroups {
-		bucket := AggregationBucket{
+		bucket := SummaryBucket{
 			StartTime: bucketKey.startTime,
 			EndTime:   bucketKey.endTime,
 		}
@@ -98,7 +78,7 @@ func (a Aggregator) Aggregate(req AggregationRequest, in <-chan PullRequest) (Ag
 		// Calculate statistics
 		stats, err := a.calculateLeadTimeStatistics(leadTimes)
 		if err != nil {
-			return Aggregation{}, fmt.Errorf("Aggregate: failed to calculate statistics for bucket %v-%v: %w",
+			return Summary{}, fmt.Errorf("Aggregate: failed to calculate statistics for bucket %v-%v: %w",
 				bucket.StartTime, bucket.EndTime, err)
 		}
 
@@ -130,7 +110,7 @@ type bucketKey struct {
 }
 
 // groupPRsByTime groups pull requests by time buckets based on aggregation level
-func (a Aggregator) groupPRsByTime(prs []PullRequest, level AggregationLevel) (map[bucketKey][]PullRequest, error) {
+func (a Summarizer) groupPRsByTime(prs []PullRequest, level AggregationLevel) (map[bucketKey][]PullRequest, error) {
 	groups := make(map[bucketKey][]PullRequest)
 
 	for _, pr := range prs {
@@ -146,7 +126,7 @@ func (a Aggregator) groupPRsByTime(prs []PullRequest, level AggregationLevel) (m
 }
 
 // getBucketKey determines the bucket key for a given time and aggregation level
-func (a Aggregator) getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
+func (a Summarizer) getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
 	switch level {
 	case AggregationLevelTotal:
 		// Single bucket containing everything - use min/max time bounds
@@ -184,8 +164,8 @@ func (a Aggregator) getBucketKey(t time.Time, level AggregationLevel) (bucketKey
 }
 
 // calculateLeadTimeStatistics calculates statistical measures for lead times
-func (a Aggregator) calculateLeadTimeStatistics(leadTimes []time.Duration) (AggregationMetric, error) {
-	var stats AggregationMetric
+func (a Summarizer) calculateLeadTimeStatistics(leadTimes []time.Duration) (Stat, error) {
+	var stats Stat
 
 	if len(leadTimes) == 0 {
 		return stats, fmt.Errorf("calculateLeadTimeStatistics: no lead times provided")
@@ -228,7 +208,7 @@ func (a Aggregator) calculateLeadTimeStatistics(leadTimes []time.Duration) (Aggr
 
 	p95 := sortedTimes[p95Index]
 
-	return AggregationMetric{
+	return Stat{
 		Max: smax.String(),
 		Min: smin.String(),
 		Avg: savg.String(),
