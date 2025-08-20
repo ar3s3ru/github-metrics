@@ -22,11 +22,11 @@ type SumRequest struct {
 // SumBucket represents a time bucket for grouping pull requests
 // and their associated metrics.
 type SumBucket struct {
-	StartTime time.Time `json:"start_time"`
-	EndTime   time.Time `json:"end_time"`
-	Sum       string    `json:"sum"`
-	Count     int64     `json:"count"`
-	Matching  []int     `json:"matching,omitempty"`
+	StartTime time.Time    `json:"start_time"`
+	EndTime   time.Time    `json:"end_time"`
+	Sum       BusinessDays `json:"sum_business_days"`
+	Count     int64        `json:"count"`
+	Matching  []int        `json:"matching,omitempty"`
 }
 
 // Sum represents the result of a sum aggregation on pull request metrics.
@@ -79,7 +79,7 @@ func (s Summer) Sum(req SumRequest, in <-chan PullRequest) (Sum, error) {
 		result.Buckets = append(result.Buckets, SumBucket{
 			StartTime: bucketKey.startTime,
 			EndTime:   bucketKey.endTime,
-			Sum:       sum.String(),
+			Sum:       ToBusinessDays(sum),
 			Count:     int64(len(bucketPRs)),
 			Matching:  matching,
 		})

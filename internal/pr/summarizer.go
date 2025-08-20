@@ -206,10 +206,10 @@ func (a Summarizer) calculateLeadTimeStatistics(leadTimes []time.Duration) (Stat
 	p95 := sortedTimes[p95Index]
 
 	return Stat{
-		Max: smax.String(),
-		Min: smin.String(),
-		Avg: savg.String(),
-		P75: p75.String(),
-		P95: p95.String(),
+		Max: ToBusinessDays(smax),
+		Min: ToBusinessDays(smin),
+		Avg: ToBusinessDays(savg),
+		P75: ToBusinessDays(p75),
+		P95: ToBusinessDays(p95),
 	}, nil
 }
