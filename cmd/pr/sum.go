@@ -33,22 +33,22 @@ var sumCommand = &cli.Command{
 }
 
 // runSum executes the pr aggregate command to analyze pull request data from stdin.
-//
-//nolint:funlen // It's fine.
 func runSum(ctx *cli.Context) error {
+	//nolint:exhaustruct // Other fields are unnecessary.
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	summer := pr.Summer{Logger: logger}
 
 	sumRequest := parseSumInput(ctx)
 
 	ch := make(chan pr.PullRequest)
-	result := pr.Sum{}
+	result := pr.Sum{} //nolint:exhaustruct // Initializer.
 
 	group, _ := errgroup.WithContext(ctx.Context)
 
 	group.Go(func() error { return readPullRequestsFromStdin(ch) })
 	group.Go(func() error {
 		var err error
+
 		result, err = summer.Sum(sumRequest, ch)
 
 		return err

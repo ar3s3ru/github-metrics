@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Summarizer performs a sum aggregation on pull request metrics.
+// Summer performs a sum aggregation on pull request metrics.
 type Summer struct {
 	Logger *slog.Logger
 }
@@ -34,6 +34,8 @@ type Sum struct {
 	Buckets []SumBucket `json:"buckets"`
 }
 
+// Sum performs the sum aggregation of pull request metrics based
+// on the provided request and input dataset.
 func (s Summer) Sum(req SumRequest, in <-chan PullRequest) (Sum, error) {
 	// Collect all pull requests from the channel
 	var prs []PullRequest
@@ -47,7 +49,7 @@ func (s Summer) Sum(req SumRequest, in <-chan PullRequest) (Sum, error) {
 
 	if len(prs) == 0 {
 		s.Logger.Debug("No merged pull requests found for aggregation")
-		return Sum{}, nil
+		return Sum{}, nil //nolint:exhaustruct // Empty return.
 	}
 
 	// Group PRs by time buckets based on aggregation level
@@ -58,28 +60,29 @@ func (s Summer) Sum(req SumRequest, in <-chan PullRequest) (Sum, error) {
 
 	// Create aggregation result
 	var result Sum
-	for bucketKey, bucketPRs := range bucketGroups {
-		bucket := SumBucket{
-			StartTime: bucketKey.startTime,
-			EndTime:   bucketKey.endTime,
-		}
 
+	for bucketKey, bucketPRs := range bucketGroups {
 		var sum time.Duration
 		for _, pr := range bucketPRs {
 			sum += pr.MergeTime.Sub(pr.CreateTime)
 		}
 
-		bucket.Sum = sum.String()
-		bucket.Count = int64(len(bucketPRs))
+		var matching []int
 
 		// Add matching PRs
 		if req.IncludeMatching {
 			for _, pr := range bucketPRs {
-				bucket.Matching = append(bucket.Matching, pr.Number)
+				matching = append(matching, pr.Number)
 			}
 		}
 
-		result.Buckets = append(result.Buckets, bucket)
+		result.Buckets = append(result.Buckets, SumBucket{
+			StartTime: bucketKey.startTime,
+			EndTime:   bucketKey.endTime,
+			Sum:       sum.String(),
+			Count:     int64(len(bucketPRs)),
+			Matching:  matching,
+		})
 	}
 
 	// Sort buckets by start time

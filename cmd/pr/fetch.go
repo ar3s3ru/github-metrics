@@ -60,6 +60,7 @@ func runFetch(ctx *cli.Context) error {
 		return err
 	}
 
+	//nolint:exhaustruct // Other fields are unnecessary.
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	client := createGitHubClient(token)
 

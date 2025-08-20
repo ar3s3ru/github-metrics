@@ -51,7 +51,7 @@ func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summar
 
 	if len(prs) == 0 {
 		a.Logger.Debug("No merged pull requests found for aggregation")
-		return Summary{}, nil
+		return Summary{}, nil //nolint:exhaustruct // Empty return.
 	}
 
 	// Group PRs by time buckets based on aggregation level
@@ -62,12 +62,8 @@ func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summar
 
 	// Create aggregation result
 	var result Summary
-	for bucketKey, bucketPRs := range bucketGroups {
-		bucket := SummaryBucket{
-			StartTime: bucketKey.startTime,
-			EndTime:   bucketKey.endTime,
-		}
 
+	for bucketKey, bucketPRs := range bucketGroups {
 		// Calculate lead times for this bucket
 		leadTimes := make([]time.Duration, 0, len(bucketPRs))
 		for _, pr := range bucketPRs {
@@ -79,20 +75,25 @@ func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summar
 		stats, err := a.calculateLeadTimeStatistics(leadTimes)
 		if err != nil {
 			return Summary{}, fmt.Errorf("summarizer: failed to calculate statistics for bucket %v-%v: %w",
-				bucket.StartTime, bucket.EndTime, err)
+				bucketKey.startTime, bucketKey.endTime, err)
 		}
 
-		bucket.LeadTime = stats
-		bucket.Count = int64(len(bucketPRs))
+		var matching []int
 
 		// Add matching PRs
 		if req.IncludeMatching {
 			for _, pr := range bucketPRs {
-				bucket.Matching = append(bucket.Matching, pr.Number)
+				matching = append(matching, pr.Number)
 			}
 		}
 
-		result.Buckets = append(result.Buckets, bucket)
+		result.Buckets = append(result.Buckets, SummaryBucket{
+			StartTime: bucketKey.startTime,
+			EndTime:   bucketKey.endTime,
+			LeadTime:  stats,
+			Count:     int64(len(bucketPRs)),
+			Matching:  matching,
+		})
 	}
 
 	// Sort buckets by start time
@@ -103,13 +104,11 @@ func (a Summarizer) Aggregate(req SummaryRequest, in <-chan PullRequest) (Summar
 	return result, nil
 }
 
-// bucketKey represents a time bucket for grouping pull requests
 type bucketKey struct {
 	startTime time.Time
 	endTime   time.Time
 }
 
-// groupPRsByTime groups pull requests by time buckets based on aggregation level
 func groupPRsByTime(prs []PullRequest, level AggregationLevel) (map[bucketKey][]PullRequest, error) {
 	groups := make(map[bucketKey][]PullRequest)
 
@@ -125,7 +124,6 @@ func groupPRsByTime(prs []PullRequest, level AggregationLevel) (map[bucketKey][]
 	return groups, nil
 }
 
-// getBucketKey determines the bucket key for a given time and aggregation level
 func getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
 	switch level {
 	case AggregationLevelTotal:
@@ -145,9 +143,9 @@ func getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
 	case AggregationLevelByQuarter:
 		year, month, _ := t.Date()
 		// Calculate quarter start month (1, 4, 7, 10)
-		quarterStartMonth := ((int(month)-1)/3)*3 + 1
+		quarterStartMonth := ((int(month)-1)/3)*3 + 1 //nolint:mnd // It's fine.
 		startTime := time.Date(year, time.Month(quarterStartMonth), 1, 0, 0, 0, 0, t.Location())
-		endTime := startTime.AddDate(0, 3, 0).Add(-time.Nanosecond)
+		endTime := startTime.AddDate(0, 3, 0).Add(-time.Nanosecond) //nolint:mnd // 3 months after.
 
 		return bucketKey{startTime: startTime, endTime: endTime}, nil
 
@@ -163,7 +161,6 @@ func getBucketKey(t time.Time, level AggregationLevel) (bucketKey, error) {
 	}
 }
 
-// calculateLeadTimeStatistics calculates statistical measures for lead times
 func (a Summarizer) calculateLeadTimeStatistics(leadTimes []time.Duration) (Stat, error) {
 	var stats Stat
 
@@ -189,7 +186,7 @@ func (a Summarizer) calculateLeadTimeStatistics(leadTimes []time.Duration) (Stat
 	savg := total / time.Duration(len(leadTimes))
 
 	// Calculate P75 (75th percentile)
-	p75Index := int(math.Ceil(0.75*float64(len(sortedTimes)))) - 1
+	p75Index := int(math.Ceil(0.75*float64(len(sortedTimes)))) - 1 //nolint:mnd // 75th percentile.
 	if p75Index < 0 {
 		p75Index = 0
 	} else if p75Index >= len(sortedTimes) {
@@ -199,7 +196,7 @@ func (a Summarizer) calculateLeadTimeStatistics(leadTimes []time.Duration) (Stat
 	p75 := sortedTimes[p75Index]
 
 	// Calculate P95 (95th percentile)
-	p95Index := int(math.Ceil(0.95*float64(len(sortedTimes)))) - 1
+	p95Index := int(math.Ceil(0.95*float64(len(sortedTimes)))) - 1 //nolint:mnd // 95th percentile.
 	if p95Index < 0 {
 		p95Index = 0
 	} else if p95Index >= len(sortedTimes) {

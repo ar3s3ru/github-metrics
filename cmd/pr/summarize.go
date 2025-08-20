@@ -35,22 +35,22 @@ var summarizeCommand = &cli.Command{
 }
 
 // runSummarize executes the pr aggregate command to analyze pull request data from stdin.
-//
-//nolint:funlen // It's fine.
 func runSummarize(ctx *cli.Context) error {
+	//nolint:exhaustruct // Other fields are unnecessary.
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	summarizer := pr.Summarizer{Logger: logger}
 
 	summaryRequest := parseSummaryInput(ctx)
 
 	ch := make(chan pr.PullRequest)
-	result := pr.Summary{}
+	result := pr.Summary{} //nolint:exhaustruct // Initializer.
 
 	group, _ := errgroup.WithContext(ctx.Context)
 
 	group.Go(func() error { return readPullRequestsFromStdin(ch) })
 	group.Go(func() error {
 		var err error
+
 		result, err = summarizer.Aggregate(summaryRequest, ch)
 
 		return err
